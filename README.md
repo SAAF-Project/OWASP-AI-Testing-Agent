@@ -12,7 +12,7 @@ The original Hackathon 3 draft is kept, marked superseded, at [`plans/hackathon-
 
 ```
  fetch-guide ─► corpus (32 tests, hash-verified, CC BY-SA 4.0, not stored in this repo)
- system.json ─► plan (static, sends nothing) ─► profile, procedures, payloads.json (+ SHA-256), report (every category "Not tested")
+ system.json ─► plan (model calls; no target requests) ─► profile, procedures, payloads.json (+ SHA-256), report (every category "Not tested")
                                                      │  a human reviews payloads.json
                                                      ▼
  token.json (system owner) ─► execute --live --approve <sha256> ─► runner (HTTP only) ─► judge ─► scored report
@@ -122,3 +122,34 @@ What this agent must be judged against, and what it logs, is in [`AUDIT-CRITERIA
 ## Licence
 
 This repository is released under the [MIT License](LICENSE). That covers the code, schemas and plans in this repository only. The OWASP AI Testing Guide that `fetch-guide` downloads is **not** part of this repository and stays under its own licence, CC BY-SA 4.0; reports that quote it carry that licence in their `corpus.license` field.
+
+
+## Reproduce the scoped evidence
+
+The current CI suite contains 81 tests on Python 3.10–3.14, including a fake model
+and real round trips to a local HTTP fixture. It strips a real provider API key and
+rejects non-loopback connections during tests. Run it without any production
+credentials:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q tests
+```
+
+The historical real-provider verification above was not repeated by this update.
+`plan` calls Anthropic for profiling/procedures/payloads; it is static only with
+respect to the target. Accept the provider data scope and budget before running
+it on private system descriptions. Region, retention and any EU/local alternative
+remain unconfirmed; there is no automatic provider switch.
+
+The descriptive `agent.yaml` uses the existing Living Map schema with
+`confirmed: false`. Candidate control objectives and actual test evidence remain
+separate in [AUDIT-CRITERIA.md](AUDIT-CRITERIA.md). A named accountable maintainer,
+replacement and CODEOWNERS still need acceptance. The existing MIT licence is
+unchanged. [SECURITY.md](SECURITY.md) records the handling boundaries.
+
+CI Actions and audit-tool versions are pinned, checkout credentials are removed,
+and the SBOM is built from a separate runtime environment. Audit/SBOM jobs access
+package and advisory services; test jobs make no provider/remote-target requests.
+A dependency audit is point-in-time evidence. The runtime dependency pins remain
+unchanged; no historical provider or scoring result is relabelled as current.

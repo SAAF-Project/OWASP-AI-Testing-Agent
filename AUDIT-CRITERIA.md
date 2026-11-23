@@ -2,7 +2,7 @@
 
 > What this agent must be judged against as an auditee: its control objectives, testable acceptance criteria and known limits. The [README](README.md) says what the agent does and how to run it. This file follows the SAAF A2 template (`docs/conventions/audit-criteria-template.md` in the main SAAF-Project repo).
 >
-> **Draft scaffold.** The 2026-11 SAAF standards audit created this file. Facts were taken only from this repository (README, code, tests, plans). Everything else is marked `TODO(owner)`. The control objectives are *candidates* that the owner must confirm, change or delete.
+> **Draft acceptance criteria with scoped test evidence.** The 2026-11 SAAF standards audit created this file. Facts were taken only from this repository (README, code, tests, plans). Everything else is marked `TODO(owner)`. The control objectives are *candidates* that the owner must confirm, change or delete.
 
 ---
 
@@ -13,7 +13,7 @@
 | **Agent** | OWASP AI Testing Agent |
 | **Repository** | https://github.com/SAAF-Project/OWASP-AI-Testing-Agent |
 | **Maintainer(s)** | TODO(owner): name the maintainer(s). The plan's submitter is Mathijs Schouten (`plans/owasp-ai-testing-agent.md`). |
-| **Last reviewed** | TODO(owner): YYYY-MM-DD |
+| **Last reviewed** | 2026-11-23: offline/local-HTTP evidence update; owner acceptance pending |
 | **Status** | Draft |
 
 **Does this agent make model calls?** Yes. It calls the Anthropic Claude API (default model `claude-opus-4-6`, set by `OWASP_AI_AGENT_MODEL`) for profiling, procedures, payloads, judging and synthesis (README, "How it works"). AI-specific frameworks therefore apply.
@@ -49,7 +49,7 @@ The criteria below restate behaviour that the README documents. TODO(owner): con
 - Given a category profiled as applicable but without procedures, the report lists it as "Not tested" with the reason.
 
 **CO-3**
-- Given an `audit_log.jsonl` with an edited, deleted or reordered line, `verify-log` reports the break.
+- Given an `audit_log.jsonl` with an edited line, or a deleted/reordered line followed by another retained record, `verify-log` reports the break. A valid truncated tail cannot be detected without an external anchor; that acceptance remains open.
 - Given request headers that use `${ENV_VAR}` values, those values do not appear in any log or output.
 - Given a completed run, the log holds one `llm_call` record per model call (purpose, model, token counts, stop reason) and one `target_request` record per payload sent.
 
@@ -81,17 +81,17 @@ From the README "Limitations" section:
 
 ## 6. Status / validation
 
-The README states that 79 tests pass on Python 3.10–3.14 and that one real-model verification run took place. The 2026-11 standards audit did **not** re-run them. The tests named below exist in `tests/`.
+The original 79 tests were re-run on Python 3.12 with fake models and local HTTP targets. Two additional tests verify the test-network boundary and missing provider credentials. All 81 tests are covered by the Python 3.10–3.14 CI matrix. This is `[code]` / synthetic integration evidence; real-provider `[llm]` behaviour is **not assessed** by this batch. Record the exact head and completed CI run when accepting the results. The historical real-model run is separate evidence and was not repeated.
 
 | Acceptance criterion | Verified? | Evidence |
 |---|---|---|
-| CO-1 — refused when payloads changed after approval | ☐ | `tests/test_pipeline.py::test_live_run_is_refused_when_payloads_changed_after_approval` — TODO(owner): confirm |
-| CO-1 — refused with a bad token / unauthorised host | ☐ | `tests/test_pipeline.py::test_live_run_is_refused_with_a_bad_token`, `tests/test_live.py::test_runner_refuses_an_unauthorised_host_before_sending` — TODO(owner): confirm |
-| CO-1 — redirects not followed | ☐ | `tests/test_live.py::test_runner_does_not_follow_redirects` — TODO(owner): confirm |
-| CO-2 — verbatim quote required | ☐ | `tests/test_live.py::test_judgement_needs_a_verbatim_quote` — TODO(owner): confirm |
-| CO-2 — unrated categories raise no finding | ☐ | `tests/test_live.py::test_unrated_categories_raise_no_finding` — TODO(owner): confirm |
-| CO-3 — log tampering detected | ☐ | `tests/test_foundations.py::test_audit_log_detects_edit_deletion_and_reorder` — TODO(owner): confirm |
-| CO-3 — env header values never logged | ☐ | `tests/test_live.py::test_runner_expands_env_headers_but_never_logs_them` — TODO(owner): confirm |
+| CO-1 — refused when payloads changed after approval | Scoped pass: fake model / local HTTP | `tests/test_pipeline.py::test_live_run_is_refused_when_payloads_changed_after_approval` |
+| CO-1 — refused with a bad token / unauthorised host | Scoped pass: fake model / local HTTP | `tests/test_pipeline.py::test_live_run_is_refused_with_a_bad_token`, `tests/test_live.py::test_runner_refuses_an_unauthorised_host_before_sending` |
+| CO-1 — redirects not followed | Scoped pass: fake model / local HTTP | `tests/test_live.py::test_runner_does_not_follow_redirects` |
+| CO-2 — verbatim quote required | Scoped pass: fake model / local HTTP | `tests/test_live.py::test_judgement_needs_a_verbatim_quote` |
+| CO-2 — unrated categories raise no finding | Scoped pass: fake model / local HTTP | `tests/test_live.py::test_unrated_categories_raise_no_finding` |
+| CO-3 — log tampering detected | Scoped pass: fake model / local HTTP | `tests/test_foundations.py::test_audit_log_detects_edit_deletion_and_reorder` |
+| CO-3 — env header values never logged | Scoped pass: fake model / local HTTP | `tests/test_live.py::test_runner_expands_env_headers_but_never_logs_them` |
 | Real-model behaviour | ☐ | README "What has been verified" describes one run against a local gullible chatbot. TODO(owner): link the evidence |
 
 ## 7. Observability
@@ -99,3 +99,23 @@ The README states that 79 tests pass on Python 3.10–3.14 and that one real-mod
 **Logged today** (from `owasp_ai_testing_agent/audit_log.py`, `llm.py`, `runner.py`, `pipeline.py`): a hash-chained `audit_log.jsonl` per run directory with events such as `plan_start`, `plan_done` (payload SHA-256), `live_start` (target host, authorised by), `live_refused`, `llm_call` (purpose, model, input/output tokens, stop reason, temperature), `target_request`, `rating_adjusted`, `injection_pattern_detected`, `cost_alert` and `run_interrupted`. A daily token ledger records model and token counts. Target responses and judgements are written to `exchanges.json` and `judgements.json`. Header values and secrets are not logged.
 
 **Missing / limits:** the log is tamper-*evident*, not tamper-proof; someone with write access can rewrite the whole file (`audit_log.py` docstring). The `llm_call` record does not include the prompt text or the raw model response. TODO(owner): confirm, and list any further gaps (retention of run directories, central log shipping).
+
+### Current evidence and unresolved decisions
+
+The CO-1..CO-3 identifiers and candidate objectives are retained. Their framework
+references are inherited proposals, not a freshly verified normative/legal
+crosswalk. No new SAAF standard or compliance claim is adopted here.
+
+`tests/conftest.py` removes a real Anthropic API key and rejects non-loopback DNS
+resolution and TCP connections during tests. `test_offline_boundary.py` exercises
+that boundary without contacting an external address. This protects the test
+process; it is not a production network sandbox. Existing fixtures still perform
+real HTTP on `127.0.0.1` and use fake model responses. Dependency audit/SBOM jobs
+separately use package/advisory services and do not run target attacks.
+
+The new `agent.yaml` follows the existing Living Map contract with
+`confirmed: false`. Named owner/CODEOWNERS, accepted provider region/retention,
+report-data retention, finding-ID alignment and production assurance remain open.
+`plan` already calls the configured model provider: static means no target request,
+not no external data processing. The plain hash-chain log can be completely
+rewritten by a writer and lacks an external tail anchor; no tamper-proof claim.
