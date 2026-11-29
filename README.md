@@ -146,10 +146,39 @@ The descriptive `agent.yaml` uses the existing Living Map schema with
 `confirmed: false`. Candidate control objectives and actual test evidence remain
 separate in [AUDIT-CRITERIA.md](AUDIT-CRITERIA.md). A named accountable maintainer,
 replacement and CODEOWNERS still need acceptance. The existing MIT licence is
-unchanged. [SECURITY.md](SECURITY.md) records the handling boundaries.
+unchanged. [Security notes](#security-notes) records the handling boundaries.
 
 CI Actions and audit-tool versions are pinned, checkout credentials are removed,
 and the SBOM is built from a separate runtime environment. Audit/SBOM jobs access
 package and advisory services; test jobs make no provider/remote-target requests.
 A dependency audit is point-in-time evidence. The runtime dependency pins remain
 unchanged; no historical provider or scoring result is relabelled as current.
+
+## Security notes
+
+Follow the [SAAF organization security policy](https://github.com/SAAF-Project/.github/blob/main/SECURITY.md) for private vulnerability reporting and response commitments. Keep credentials, customer records and private exploit details out of public issues and fixtures. Include a synthetic reproduction and the affected revision in a private report.
+
+This tool may send test payloads to a real target only after separate scope and
+owner authorisation, explicit live mode and approval of the exact payload hash.
+A signed token proves possession of the shared signing secret, not the real-world
+identity or legal authority of the person who minted it. Never infer permission
+from an address being reachable. Keep signing and provider credentials outside Git.
+
+`plan` calls the configured model provider even though it does not contact the
+target. System descriptions, retrieved guide context and recorded responses may
+be processed by that provider. Establish permitted data, region, retention and
+cost limits before use. No alternate provider or region is selected automatically.
+
+Run directories contain sensitive `exchanges.json`, judgments and reports. Regex
+redaction and a green test suite do not prove anonymity. Store outputs with
+restricted access, establish retention/deletion rules and review reports before
+sharing. Do not commit target evidence, tokens or real customer examples.
+The plain hash-chain log is not tamper-proof and cannot prove tail completeness.
+
+### Verification scope
+
+CI tests fake model clients and a loopback HTTP fixture. Tests remove real API
+credentials and block non-loopback connections. This is a test-process boundary,
+not a runtime sandbox or a certification. Review authorisation, schema, scoring,
+workflow and dependency changes independently. Record the exact tested commit and
+keep missing evaluations visible; do not disable checks to turn unknown into pass.
