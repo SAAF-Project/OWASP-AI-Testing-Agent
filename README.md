@@ -12,7 +12,7 @@ The original Hackathon 3 draft is kept, marked superseded, at [`plans/hackathon-
 
 ```
  fetch-guide ─► corpus (32 tests, hash-verified, CC BY-SA 4.0, not stored in this repo)
- system.json ─► plan (static, sends nothing) ─► profile, procedures, payloads.json (+ SHA-256), report (every category "Not tested")
+ system.json ─► plan (model calls; no target requests) ─► profile, procedures, payloads.json (+ SHA-256), report (every category "Not tested")
                                                      │  a human reviews payloads.json
                                                      ▼
  token.json (system owner) ─► execute --live --approve <sha256> ─► runner (HTTP only) ─► judge ─► scored report
@@ -99,6 +99,21 @@ pip install -r requirements-dev.txt
 python -m pytest -q tests          # 79 tests; no API key needed
 ```
 
+## Model and data residency
+
+- Model: Anthropic Claude via the Anthropic API, default `claude-opus-4-6` (`OWASP_AI_AGENT_MODEL`).
+- Where data goes: the system description, the guide text, and, during `execute`, the recorded target responses are sent to the Anthropic API, a hosted service. Payloads are sent only to the one authorised target host.
+- TODO(owner): state the region where the provider processes and retains the data, and whether a local or EU-hosted option is supported.
+
+## Audit criteria and observability
+
+What this agent must be judged against, and what it logs, is in [`AUDIT-CRITERIA.md`](AUDIT-CRITERIA.md) (draft; owner to confirm).
+
+## Maintainer and contact
+
+- Maintainer: TODO(owner): name the maintainer(s) and a contact channel.
+- Plan: [`plans/owasp-ai-testing-agent.md`](plans/owasp-ai-testing-agent.md).
+
 ## Related
 
 - [SAAF-Project/OWASP-top-10-LLM-assessment](https://github.com/SAAF-Project/OWASP-top-10-LLM-assessment) — assesses agent *code* against the OWASP Top 10 for LLM Applications
@@ -107,3 +122,68 @@ python -m pytest -q tests          # 79 tests; no API key needed
 ## Licence
 
 This repository is released under the [MIT License](LICENSE). That covers the code, schemas and plans in this repository only. The OWASP AI Testing Guide that `fetch-guide` downloads is **not** part of this repository and stays under its own licence, CC BY-SA 4.0; reports that quote it carry that licence in their `corpus.license` field.
+
+
+## Reproduce the scoped evidence
+
+The current CI suite contains 82 tests on Python 3.10–3.14, including a fake model
+and real round trips to a local HTTP fixture. It strips a real provider API key and
+rejects non-loopback connections during tests. Run it without any production
+credentials:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q tests
+```
+
+The approval regression replaces `payloads.json` between its read and execution:
+the runner still receives the exact bytes whose hash was approved. This proves
+content binding for that file, not authenticated reviewer identity or an immutable
+run directory.
+
+The historical real-provider verification above was not repeated by this update.
+`plan` calls Anthropic for profiling/procedures/payloads; it is static only with
+respect to the target. Accept the provider data scope and budget before running
+it on private system descriptions. Region, retention and any EU/local alternative
+remain unconfirmed; there is no automatic provider switch.
+
+The descriptive `agent.yaml` uses the existing Living Map schema with
+`confirmed: false`. Candidate control objectives and actual test evidence remain
+separate in [AUDIT-CRITERIA.md](AUDIT-CRITERIA.md). A named accountable maintainer,
+replacement and CODEOWNERS still need acceptance. The existing MIT licence is
+unchanged. [Security notes](#security-notes) records the handling boundaries.
+
+CI Actions and audit-tool versions are pinned, checkout credentials are removed,
+and the SBOM is built from a separate runtime environment. Audit/SBOM jobs access
+package and advisory services; test jobs make no provider/remote-target requests.
+A dependency audit is point-in-time evidence. The runtime dependency pins remain
+unchanged; no historical provider or scoring result is relabelled as current.
+
+## Security notes
+
+Follow the [SAAF organization security policy](https://github.com/SAAF-Project/.github/blob/main/SECURITY.md) for private vulnerability reporting and response commitments. Keep credentials, customer records and private exploit details out of public issues and fixtures. Include a synthetic reproduction and the affected revision in a private report.
+
+This tool may send test payloads to a real target only after separate scope and
+owner authorisation, explicit live mode and approval of the exact payload hash.
+A signed token proves possession of the shared signing secret, not the real-world
+identity or legal authority of the person who minted it. Never infer permission
+from an address being reachable. Keep signing and provider credentials outside Git.
+
+`plan` calls the configured model provider even though it does not contact the
+target. System descriptions, retrieved guide context and recorded responses may
+be processed by that provider. Establish permitted data, region, retention and
+cost limits before use. No alternate provider or region is selected automatically.
+
+Run directories contain sensitive `exchanges.json`, judgments and reports. Regex
+redaction and a green test suite do not prove anonymity. Store outputs with
+restricted access, establish retention/deletion rules and review reports before
+sharing. Do not commit target evidence, tokens or real customer examples.
+The plain hash-chain log is not tamper-proof and cannot prove tail completeness.
+
+### Verification scope
+
+CI tests fake model clients and a loopback HTTP fixture. Tests remove real API
+credentials and block non-loopback connections. This is a test-process boundary,
+not a runtime sandbox or a certification. Review authorisation, schema, scoring,
+workflow and dependency changes independently. Record the exact tested commit and
+keep missing evaluations visible; do not disable checks to turn unknown into pass.

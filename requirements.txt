@@ -1,4 +1,5 @@
 # Pinned to the versions this code was developed and tested against (Python 3.14.3).
-# Not tested on other Python versions. Run `pip-audit -r requirements.txt` in CI.
+# The CI matrix covers Python 3.10–3.14; direct pins remain unchanged.
+# Run `pip-audit -r requirements.txt` in CI; audit results are point-in-time evidence.
 anthropic==0.84.0
 jsonschema==4.26.0

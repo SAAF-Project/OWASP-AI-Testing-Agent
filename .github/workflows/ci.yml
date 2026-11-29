@@ -11,29 +11,38 @@ permissions:
 jobs:
   test:
     name: tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements-dev.txt
-      # no API key is configured: the suite uses a fake model and a local HTTP server
+      # A synthetic sentinel proves the autouse fixture removes ambient credentials.
+      # Models are fake; only the loopback HTTP fixture may be contacted.
       - run: python -m pytest -q tests
+        env:
+          ANTHROPIC_API_KEY: synthetic-test-only-not-a-real-key
 
   supply-chain:
     name: dependency audit and SBOM
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - run: python -m pip install pip-audit cyclonedx-bom
+      - run: python -m pip install -r requirements-ci.txt
       # resolves and audits the direct pins and everything they pull in
       - run: python -m pip_audit -r requirements.txt
       # The SBOM is built from a clean environment holding only requirements.txt, so it lists the project's
@@ -42,7 +51,9 @@ jobs:
           python -m venv .sbom-venv
           .sbom-venv/bin/python -m pip install -r requirements.txt
           python -m cyclonedx_py environment --of JSON -o sbom.json .sbom-venv/bin/python
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
           path: sbom.json
+          if-no-files-found: error
+          retention-days: 7

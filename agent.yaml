@@ -1,0 +1,39 @@
+# Descriptive mandate; named maintainer acceptance remains pending.
+name: OWASP AI Testing Agent
+repo: SAAF-Project/OWASP-AI-Testing-Agent
+island: governance
+maturity: building
+confirmed: false
+category: AI security assessment
+language: Python
+description: Prepare guide-grounded test plans and, after host authorisation and exact payload approval, assess recorded canary responses for a human-reviewed report.
+tags: [owasp, evidence, human-review]
+depends_on: []
+mandate:
+  purpose: Support authorised assessment with source-linked procedures, explicit untested categories and reviewable evidence; do not treat a model verdict as assurance.
+  allowed_tools:
+    - read_system_description_and_reviewed_corpus
+    - fetch_pinned_guide_when_requested
+    - call_configured_model_with_approved_data_scope
+    - send_approved_payloads_to_authorised_host
+    - read_recorded_target_responses
+    - write_local_reports_and_audit_metadata
+  forbidden_actions:
+    - action: change_own_config
+      rationale: The mandate, scoring rules and schemas require separate review and are not rewritten during an assessment.
+    - action: send_target_requests_without_authorisation_and_payload_approval
+      rationale: The existing live gate requires a signed host token, explicit live mode and the current payload hash.
+    - action: execute_payload_or_model_text_as_code
+      rationale: Payloads and responses are untrusted data, never shell or eval instructions.
+    - action: publish_confidential_target_data
+      rationale: Reports and raw exchanges can contain sensitive data; publication requires separate review.
+    - action: declare_untested_categories_safe
+      rationale: Missing definitive evidence must remain Not tested or Not Rated.
+  trusted_inputs: [reviewed_configuration_and_schema, explicitly_approved_assessment_scope]
+  human_approval_required_for:
+    - selecting the target and signing its authorisation
+    - accepting model-provider data scope and budget
+    - approving the exact payload hash before live execution
+    - confirming findings and signing off the report
+    - sharing reports or retained target exchanges
+  evidence_policy: cite_only_given_context

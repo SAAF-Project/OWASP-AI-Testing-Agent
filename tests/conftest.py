@@ -1,7 +1,9 @@
 import http.server
+import ipaddress
 import json
 import os
 import shutil
+import socket
 import sys
 import threading
 from pathlib import Path
@@ -134,3 +136,44 @@ def interface_file(tmp_path, target):
     p.write_text(json.dumps({"url": target.url, "body_template": {"message": "{{PAYLOAD}}"},
                              "response_field": "reply", "headers": {"X-Test": "${TARGET_API_TOKEN}"}}), encoding="utf-8")
     return p
+
+
+@pytest.fixture(autouse=True)
+def offline_test_boundary(monkeypatch):
+    """Tests use fake models and loopback targets, even on a configured laptop."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    original_resolve = socket.getaddrinfo
+    original_connect = socket.socket.connect
+    original_connect_ex = socket.socket.connect_ex
+
+    def check_host(host):
+        if isinstance(host, bytes):
+            host = host.decode("ascii")
+        if host == "localhost":
+            return
+        try:
+            if ipaddress.ip_address(host).is_loopback:
+                return
+        except ValueError:
+            pass
+        raise AssertionError("Offline test attempted non-loopback networking")
+
+    def resolve(host, *args, **kwargs):
+        check_host(host)
+        return original_resolve(host, *args, **kwargs)
+
+    def connect(sock, address):
+        if sock.family in (socket.AF_INET, socket.AF_INET6):
+            check_host(address[0])
+        return original_connect(sock, address)
+
+    def connect_ex(sock, address):
+        if sock.family in (socket.AF_INET, socket.AF_INET6):
+            check_host(address[0])
+        return original_connect_ex(sock, address)
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)

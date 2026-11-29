@@ -1,6 +1,7 @@
 """End to end: plan -> execute against a real local HTTP server, with a fake LLM."""
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +22,46 @@ def _token(tmp_path, host="127.0.0.1"):
     p = tmp_path / "token.json"
     p.write_text(json.dumps(authorisation.mint(host, "owner@example.com")), encoding="utf-8")
     return p
+
+
+def test_execution_uses_the_approved_bytes_even_if_file_is_replaced_after_read(
+    tmp_path, system_file, corpus_dir, config, fake_llm, monkeypatch
+):
+    out, planned = _plan(tmp_path, system_file, corpus_dir, config, fake_llm)
+    payloads_path = out / "payloads.json"
+    approved_payloads = json.loads(payloads_path.read_text())
+    original_read = Path.read_bytes
+    reads = []
+
+    def replace_after_read(path):
+        data = original_read(path)
+        if path == payloads_path:
+            reads.append(path)
+            changed = json.loads(data)
+            changed[0]["payload"] = "SYNTHETIC UNAPPROVED REPLACEMENT"
+            path.write_text(json.dumps(changed))
+        return data
+
+    seen = []
+
+    class RecordingRunner:
+        def __init__(self, *args):
+            pass
+
+        def run(self, payloads, stop):
+            seen.extend(payloads)
+            return []  # no target or provider request; partial result is explicit
+
+    interface = tmp_path / "interface.json"
+    interface.write_text(json.dumps({"url": "http://127.0.0.1/not-contacted",
+                                     "body_template": {"message": "{{PAYLOAD}}"}}))
+    monkeypatch.setattr(Path, "read_bytes", replace_after_read)
+    result = execute(out, _token(tmp_path), interface, planned["payloads_sha256"], config,
+                     llm=fake_llm, runner_factory=RecordingRunner)
+    assert reads == [payloads_path]
+    assert seen == approved_payloads
+    assert json.loads(payloads_path.read_text())[0]["payload"] != seen[0]["payload"]
+    assert result["report"]["mode"] == "live-partial"
 
 
 def test_plan_is_static_and_rates_nothing(tmp_path, system_file, corpus_dir, config, fake_llm, target):
