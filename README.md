@@ -126,7 +126,7 @@ This repository is released under the [MIT License](LICENSE). That covers the co
 
 ## Reproduce the scoped evidence
 
-The current CI suite contains 81 tests on Python 3.10–3.14, including a fake model
+The current CI suite contains 82 tests on Python 3.10–3.14, including a fake model
 and real round trips to a local HTTP fixture. It strips a real provider API key and
 rejects non-loopback connections during tests. Run it without any production
 credentials:
@@ -135,6 +135,11 @@ credentials:
 python -m pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
+
+The approval regression replaces `payloads.json` between its read and execution:
+the runner still receives the exact bytes whose hash was approved. This proves
+content binding for that file, not authenticated reviewer identity or an immutable
+run directory.
 
 The historical real-provider verification above was not repeated by this update.
 `plan` calls Anthropic for profiling/procedures/payloads; it is static only with

@@ -248,7 +248,10 @@ def execute(out_dir: Path, token_path: Path, interface_path: Path, approved_sha2
     audit = audit or AuditLog(out_dir / "audit_log.jsonl")
     state = json.loads((out_dir / STATE_FILE).read_text(encoding="utf-8"))
     payloads_path = out_dir / "payloads.json"
-    actual = _sha256_file(payloads_path)
+    # Hash and parse one snapshot: a later file replacement cannot change what
+    # this approval authorises. Keep the raw bytes for BOM-compatible hashing.
+    payloads_bytes = payloads_path.read_bytes()
+    actual = hashlib.sha256(payloads_bytes).hexdigest()
     if actual != approved_sha256:
         audit.append("live_refused", reason="payload hash mismatch", approved=approved_sha256, actual=actual)
         raise PipelineError("payloads.json does not match the approved hash; review the file and approve its current hash")
@@ -257,7 +260,7 @@ def execute(out_dir: Path, token_path: Path, interface_path: Path, approved_sha2
     except AuthorisationError as exc:
         audit.append("live_refused", reason=str(exc))
         raise
-    payloads = json.loads(payloads_path.read_text(encoding="utf-8-sig"))  # a human may have edited it
+    payloads = json.loads(payloads_bytes.decode("utf-8-sig"))  # a human may have edited it before approval
     if not payloads:
         raise PipelineError("there are no payloads to run")
 

@@ -81,11 +81,12 @@ From the README "Limitations" section:
 
 ## 6. Status / validation
 
-The original 79 tests were re-run on Python 3.12 with fake models and local HTTP targets. Two additional tests verify the test-network boundary and missing provider credentials. All 81 tests are covered by the Python 3.10–3.14 CI matrix. This is `[code]` / synthetic integration evidence; real-provider `[llm]` behaviour is **not assessed** by this batch. Record the exact head and completed CI run when accepting the results. The historical real-model run is separate evidence and was not repeated.
+The original 79 tests were re-run on Python 3.12 with fake models and local HTTP targets. Two additional tests verify the test-network boundary and missing provider credentials. A further regression replaces the payload file after its single read and verifies that only the approved snapshot reaches the runner. All 82 tests are covered by the Python 3.10–3.14 CI matrix. This is `[code]` / synthetic integration evidence; real-provider `[llm]` behaviour is **not assessed** by this batch. Record the exact head and completed CI run when accepting the results. The historical real-model run is separate evidence and was not repeated.
 
 | Acceptance criterion | Verified? | Evidence |
 |---|---|---|
 | CO-1 — refused when payloads changed after approval | Scoped pass: fake model / local HTTP | `tests/test_pipeline.py::test_live_run_is_refused_when_payloads_changed_after_approval` |
+| CO-1 — execution bound to the approved byte snapshot | Scoped pass: synthetic file replacement / fake runner | `tests/test_pipeline.py::test_execution_uses_the_approved_bytes_even_if_file_is_replaced_after_read` |
 | CO-1 — refused with a bad token / unauthorised host | Scoped pass: fake model / local HTTP | `tests/test_pipeline.py::test_live_run_is_refused_with_a_bad_token`, `tests/test_live.py::test_runner_refuses_an_unauthorised_host_before_sending` |
 | CO-1 — redirects not followed | Scoped pass: fake model / local HTTP | `tests/test_live.py::test_runner_does_not_follow_redirects` |
 | CO-2 — verbatim quote required | Scoped pass: fake model / local HTTP | `tests/test_live.py::test_judgement_needs_a_verbatim_quote` |
